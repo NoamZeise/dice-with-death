@@ -9,9 +9,11 @@
   (setf (slot-value shader 'shadow-map) tex))
 
 (defmethod reload ((s 3d-shader))
-	   (shader-reload-files (s (#p"standard.vs" #p"3d.fs") :folder (shader-subfolder #p"3d/")) shader
-				(gl:uniformi (gficl:shader-loc shader "tex") 0)
-				(gl:uniformi (gficl:shader-loc shader "shadow_map") 1)))
+	   (shader-reload-files
+	    (s (#p"standard.vs" #p"3d.fs") :folder (shader-subfolder #p"3d/"))
+	    shader
+	    (gl:uniformi (gficl:shader-loc shader "tex") 0)
+	    (gl:uniformi (gficl:shader-loc shader "shadow_map") 1)))
 
 (defmethod draw ((obj 3d-shader) scene)
   (gl:enable :depth-test :cull-face)
@@ -20,10 +22,17 @@
   (call-next-method))
 
 (defmethod shader-mesh-props ((obj 3d-shader) props)
-  (let ((dt (cdr (assoc :diffuse props))))
+  (let ((dt (cdr (assoc :diffuse props)))
+	(col (cdr (assoc :colour props))))
     (gl:active-texture :texture0)
-    (cond (dt (gficl:bind-gl (if (listp dt) (car dt) dt)))
-	  (t  (gficl:bind-gl (car (get-asset 'uv)))))))
+    (with-slots (shader) obj
+      (cond (dt
+	     (gficl:bind-vec shader "object_colour"
+			     (gficl:make-vec '(0 0 0 0)))
+	     (gficl:bind-gl (if (listp dt) (car dt) dt)))
+	    (t
+	     (gficl:bind-vec shader "object_colour" col)
+	     (gficl:bind-gl (car (get-asset 'uv))))))))
 
 (defmethod shader-scene-props ((obj 3d-shader) (scene scene-3d))
   (call-next-method)
@@ -119,6 +128,7 @@
   (let ((3d-pass (make-3d-pass))
 	(2d-pass (make-2d-pass))
 	(shadow-pass (make-vsm-pass))
+	(blur-pass (make-shadow-blur-pass))
 	(post-scene
 	 (make-instance 'main-post-scene
 			:target-width target-w
@@ -126,19 +136,22 @@
     (resize 3d-pass target-w target-h)
     (resize 2d-pass target-w target-h)
     (resize shadow-pass +shadow-w+ +shadow-h+)
+    (resize blur-pass +shadow-w+ +shadow-h+)
     (with-slots (shaders) 3d-pass
       (set-shadow-map
        (car shaders)
-       (get-pass-texture shadow-pass)))
+       (get-pass-texture blur-pass)))
     (set-post-texs
      post-scene
      (list (cons :2d (get-textures 2d-pass))
 	   (cons :3d (get-textures 3d-pass))
-	   (cons :shadow (get-textures shadow-pass))))
+	   (cons :shadow (get-textures shadow-pass))
+	   (cons :blur (get-textures blur-pass))))
     (make-instance 'main-pipeline
 		   :passes (list (cons :3d 3d-pass)
 				 (cons :2d 2d-pass)
-				 (cons :shadow shadow-pass))
+				 (cons :shadow shadow-pass)
+				 (cons :blur blur-pass))
 		   :shaders (list (cons :post (make-instance 'main-post-shader)))
 		   :post-scene post-scene)))
 
@@ -147,6 +160,7 @@
 
 (defmethod draw ((pl main-pipeline) scenes)
   (draw (get-pass pl :shadow) (get-scene scenes :3d))
+  (draw (get-pass pl :blur) (slot-value pl 'post-scene))
   (draw (get-pass pl :3d) (get-scene scenes :3d))
   (draw (get-pass pl :2d) (get-scene scenes :2d))
   (draw (get-shader pl :post) (slot-value pl 'post-scene))

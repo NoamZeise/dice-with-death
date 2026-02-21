@@ -44,3 +44,34 @@
 (defmethod draw :after ((obj vsm-pass) scenes)
   (gl:bind-texture :texture-2d (get-pass-texture obj))
   (gl:generate-mipmap :texture-2d))
+
+
+;;; shadow blur
+
+
+(defclass shadow-blur-shader (post-shader) ())
+
+(defmethod reload ((s shadow-blur-shader))
+  (compute-shader-reload-files (s #p"blur.cs") shader
+    (gl:uniformi (gficl:shader-loc shader "buff") 1)))
+
+(defmethod draw ((s shadow-blur-shader) (scene post-scene))
+  (let ((target-tex (get-post-tex scene :blur :color-attachment0)))
+    (gl:active-texture :texture0)
+    (gl:bind-texture :texture-2d target-tex)
+    (gl:bind-image-texture 0 target-tex 0 nil 0 :write-only :rgba32f))
+  (gl:active-texture :texture1)
+  (gl:bind-texture :texture-2d (get-post-tex scene :shadow :color-attachment0))
+  (%gl:dispatch-compute +shadow-w+ +shadow-h+ 1)
+  (%gl:memory-barrier '(:shader-image-access-barrier)))
+
+(defclass shadow-blur-pass (post-pass) ())
+
+(defun make-shadow-blur-pass ()
+  (make-instance
+   'shadow-blur-pass
+   :shaders (list (make-instance 'shadow-blur-shader))
+   :description (make-framebuffer-description
+		 (list (gficl:make-attachment-description :type :texture
+							  :internal-format :rgba32f)))))
+

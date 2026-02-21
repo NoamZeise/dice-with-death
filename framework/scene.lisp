@@ -44,7 +44,7 @@
    (light-pos :accessor light-pos :initform (gficl:make-vec '(10 10 10)) :initarg :light-pos)
    (light-view :type gficl:matrix :initform (gficl:make-matrix))
    (light-proj :type gficl:matrix
-	       :initarg light-proj
+	       :initarg :light-proj
 	       :initform
 	       (gficl:orthographic-matrix 16 -12 16 -16 -1 -100))
    (light-vp :type gficl:matrix :initform (gficl:make-matrix))
@@ -65,7 +65,7 @@
     (setf view (gficl:view-matrix cam-pos (gficl:-vec cam-target cam-pos) +world-up+))
     (setf it-view (gficl:transpose-matrix (gficl:inverse-matrix view)))
     (setf vp (gficl:*mat proj view))
-    (setf light-view (gficl:view-matrix light-pos (gficl:-vec light-dir	light-pos) +world-up+))
+    (setf light-view (gficl:view-matrix light-pos (gficl:-vec light-dir	light-pos) (gficl:make-vec '(1 0 0))))
     (setf light-vp (gficl:*mat light-proj light-view))))
 
 ;;; 2d camera scene

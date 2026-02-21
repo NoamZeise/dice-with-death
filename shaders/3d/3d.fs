@@ -8,6 +8,7 @@ out vec4 colour;
 
 uniform vec3 cam;
 uniform vec3 light_dir;
+uniform vec4 object_colour;
 
 uniform sampler2D tex;
 uniform sampler2D shadow_map;
@@ -24,10 +25,13 @@ vec3 correct_light_pos() {
 float vsm_shadow(vec3 n, vec3 l) {
   vec3 pos = correct_light_pos();
   float depth = pos.z;
-  vec2 float_vec = texture(shadow_map, pos.xy).xy;
+  vec4 float_vec = texture(shadow_map, pos.xy);
   float M1 = float_vec.x;
   float M2 = float_vec.y;
 
+  float min_depth = float_vec.z;
+
+  if(depth > min_depth) return 0.0;
   if(depth <= M1) return 1.0;
 
   // clamp variance to avoid numerical artifacts
@@ -37,80 +41,82 @@ float vsm_shadow(vec3 n, vec3 l) {
   return pmax;
 }
 
-float chr(vec3 v, vec3 u) {
-  // positive characteristic of dot product
-  return (sign(dot(v, u))+1)/2;
-}
+// void main() {
+//   vec3 normal = normalize(fnorm);
+//   vec3 view = normalize(fpos - cam);
+//   vec4 c_light = vec4(1);
 
-float lambertian() {
- return (1/PI);
-}
+//   float in_shadow = vsm_shadow(normal, light_dir);
+  
+//   float lambertian = min(dot(normal,light_dir), in_shadow);
+//   lambertian = clamp(lambertian, 0.2, 1);
+  
+//   colour = vec4(lambertian);
+//   colour.a = 1;
+// }
 
-// schlick approximation
-float fresnel(float mat_ior, float ndl) {
-  float F0 = (mat_ior - 1) / (mat_ior + 1);
-  F0 *= F0;
-  return F0 + (1 - F0)*pow(1-ndl, 5);
-}
+const float ROOT2 = 1.414213562;
 
-float ggx_lambda(vec3 n, vec3 s) {
-  float ag = 0.25 * 0.25;
-  float a = dot(n, s) / (ag * pow(1 - pow(dot(n, s), 2), 1/2));
-  return (-1 + pow(1 + 1/(a*a), 1/2))/2;
-}
-
-float mask_factor(float x) {
-  return (4.41*x)/(4.41*x + 1);
-}
-
-float joint_masking_shadowing(vec3 l, vec3 v, vec3 h, vec3 n) {
-  float numerator = chr(h, v) * chr(h, l);
-  float cv = ggx_lambda(n, v);
-  float cl = ggx_lambda(n, l);
-  float denominator = 1 + max(cv, cl) + mask_factor(dot(v, l))*min(cv, cl);
-  return numerator / denominator;
-}
-
-// GGX
-float distribution(vec3 n, vec3 h, float roughness) {
-  float ag = roughness * roughness;
-  float ag2 = ag * ag;
-  float num = chr(n, h) * ag2;
-  float ndh2 = pow(max(dot(n, h), 0), 2);
-  float den = PI * pow(1 + ndh2*(ag2 - 1), 2);
-  return num/den;
-}
-
-// Cook-Torrance
-float specular(vec3 normal, vec3 light, vec3 view, float F, float roughness) {
-  vec3 half_vec = normalize(light + view);
-  float nl = max(dot(normal, light), 0);
-  float nh = max(dot(normal, half_vec), 0);
-  float G2 = joint_masking_shadowing(light, view, half_vec, normal);
-  float D = distribution(normal, half_vec, roughness);
-  float factor = 4 * nl * nh;
-  return (F * G2 * D) / max(factor, 0.000001);
-}
-
-vec4 brdf(vec3 normal, vec3 light, vec3 view) {
-   vec4 c_obj = texture(tex, fuv);
-   float ndl = max(dot(normal, light), 0.0);
-   float fresnel = fresnel(0.045 /* plastic IOR */, ndl);
-   float specular = specular(normal, light, view, fresnel, 0.6);
-   return lambertian() * c_obj * fresnel;/* + specular*vec4(1));*/
+vec2 getGridPos() {
+  vec2 grid = vec2(fpos.x, fpos.y);
+  vec3 nabs = vec3(abs(fnorm.x), abs(fnorm.y), abs(fnorm.z));  
+  if(nabs.x >= max(nabs.y, nabs.z))
+    grid = vec2(fpos.y, fpos.z);
+  else if (nabs.y >= max(nabs.y, nabs.z))
+    grid = vec2(fpos.x, fpos.z);
+  float rot = ROOT2/2;
+  grid = vec2(rot*grid.x - rot*grid.y, rot*grid.x + rot*grid.y);
+  return grid;
 }
 
 void main() {
   vec3 normal = normalize(fnorm);
   vec3 view = normalize(fpos - cam);
+  
+  vec3 light = light_dir;
   vec4 c_light = vec4(1);
+
+  vec4 c_obj = object_colour;
+  if(c_obj.a == 0)
+    c_obj = texture(tex, fuv);
 
   float in_shadow = vsm_shadow(normal, light_dir);
   
-  float lambertian = min(dot(normal,light_dir), in_shadow);  
+  float lambertian = min(dot(light, normal), in_shadow);
+  //lambertian*lambertian;
   
-  colour = PI * brdf(normal, light_dir, view) * c_light *
-    lambertian;
-  colour *= 1.0f;
-  colour.a = 1;
+  vec2 grid = getGridPos();
+  float freq = 30; // higher -> smaller dots + dot spacing  
+  grid = vec2(fract(grid.x*freq), fract(grid.y*freq));
+  // lines instead of dots
+  //grid.y = 0.1;
+
+  float d = length(grid - vec2(0.5, 0.5));
+  
+  float sum_pos = fpos.x+fpos.y+fpos.z;
+  float d_x = dFdx(sum_pos) + dFdy(sum_pos);
+
+  float cd = length(fpos - cam);
+  
+  float range = 0.1 * (abs(d_x)*500);
+  float darkest = 0.8; // 1 -> dots go to black
+  
+  float size = 1*((lambertian-0.4)/-2); // larger spots when darker
+  size = clamp(size, 0+cd/15, 1);
+  
+  float tone = smoothstep(size - range, size + range, d);
+  tone = clamp(tone, 1 - abs(clamp(lambertian-0.5, -darkest, 0.0)), 1.0);
+  
+  lambertian = clamp(lambertian, tone, tone*1.2);
+
+  colour = c_obj * c_light * lambertian;
+  colour = mix(colour,
+	       mix(vec4(0.5, 0.7, 0.8, 1), colour, 0.3), 0.3);
+  colour.a = 1.0;
+  //colour = vec4(vec3(lambertian), 1);
+  //colour = vec4(vec3(tone), 1);
+
+  //if(in_shadow > 0.99999) colour = vec4(1, 0, 0, 1);
+  //colour.r = in_shadow;
 }
+

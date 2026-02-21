@@ -34,49 +34,49 @@
     (let* ((speed (* dt 0.8 (if (gficl:key-down :enter) 4 1)))
 	   (move-speed (* 2.5 speed)) (fov-speed (* speed 1.2))
 	   (fw (gficl:normalise (gficl:-vec cam-target cam-pos)))
-	   (rw (gficl:normalise (gficl:cross fw +world-up+)))
-	   (fw-light (gficl:normalise (gficl:-vec light-dir light-pos)))
-	   (rw-light (gficl:normalise (gficl:cross fw-light +world-up+)))
+	   (rw  (gficl:normalise (gficl:cross fw +world-up+)))
+	   ;(fw-light (print (gficl:normalise (gficl:-vec light-dir light-pos))))
+	   ;(rw-light (print (gficl:normalise (gficl:cross fw-light +world-up+))))
 	   (target (gficl:-vec cam-pos cam-target))
 	   (light-target (gficl:-vec light-pos light-dir)))
       (if (gficl:key-down :left-alt)
 	  (progn 
 	    ;;(print (list cam-pos cam-target cam-fov))
-	    (print (list light-pos light-dir))
+	    ;;(print (list light-pos light-dir))
 	    (gficl:map-keys-down
 	     ;; raise/lower camera
-	     ;(:right-alt (setf cam-pos (gficl:+vec cam-pos (gficl:*vec move-speed +world-up+))))
-	     ;(:left-shift (setf cam-pos (gficl:-vec cam-pos (gficl:*vec move-speed +world-up+))))
+	     (:right-alt (setf cam-pos (gficl:+vec cam-pos (gficl:*vec move-speed +world-up+))))
+	     (:left-shift (setf cam-pos (gficl:-vec cam-pos (gficl:*vec move-speed +world-up+))))
 	     ;; move forward direction
-	     ;(:w (setf target (gficl:rotate-vec target speed rw)))
-	     ;(:a (setf target (gficl:rotate-vec target speed +world-up+)))
-	     ;(:s (setf target (gficl:rotate-vec target (- speed) rw)))
-	     ;(:d (setf target (gficl:rotate-vec target (- speed) +world-up+)))
-	     ;; move camera
-	     ;(:up (setf cam-pos (gficl:+vec cam-pos (gficl:*vec move-speed fw))))
-	     ;(:down (setf cam-pos (gficl:-vec cam-pos (gficl:*vec move-speed fw))))
-	     ;(:left (setf cam-pos (gficl:-vec cam-pos (gficl:*vec move-speed rw))))
-	     ;(:right (setf cam-pos (gficl:+vec cam-pos (gficl:*vec move-speed rw))))
-	     ;; zoom
+	     (:w (setf target (gficl:rotate-vec target speed rw)))
+	     (:a (setf target (gficl:rotate-vec target speed +world-up+)))
+	     (:s (setf target (gficl:rotate-vec target (- speed) rw)))
+	     (:d (setf target (gficl:rotate-vec target (- speed) +world-up+)))
+	     ;;move camera
+	     (:up (setf cam-pos (gficl:+vec cam-pos (gficl:*vec move-speed fw))))
+	     (:down (setf cam-pos (gficl:-vec cam-pos (gficl:*vec move-speed fw))))
+	     (:left (setf cam-pos (gficl:-vec cam-pos (gficl:*vec move-speed rw))))
+	     (:right (setf cam-pos (gficl:+vec cam-pos (gficl:*vec move-speed rw))))
+	     ;;zoom
 	     (:z (setf cam-fov (* cam-fov (- 1 fov-speed)))
 		 (resize obj +target-w+ +target-h+))
 	     (:x (setf cam-fov (* cam-fov (+ 1 fov-speed)))
 		 (resize obj +target-w+ +target-h+))
-	     (:right-alt (setf light-pos (gficl:+vec light-pos (gficl:*vec move-speed +world-up+))))
-	     (:left-shift (setf light-pos (gficl:-vec light-pos (gficl:*vec move-speed +world-up+))))
-	     ;; change light dir
-             (:w (setf light-target (gficl:rotate-vec light-target speed rw-light)))
-	     (:a (setf light-target (gficl:rotate-vec light-target speed +world-up+)))
-	     (:s (setf light-target (gficl:rotate-vec light-target (- speed) rw-light)))
-	     (:d (setf light-target (gficl:rotate-vec light-target (- speed) +world-up+)))
-	     (:up  (setf light-pos
-			 (gficl:+vec light-pos (gficl:*vec speed fw-light))))
-	     (:down  (setf light-pos
-			(gficl:-vec light-pos (gficl:*vec speed fw-light))))
-	     (:left  (setf light-pos
-			(gficl:+vec light-pos (gficl:*vec speed rw-light))))
-	     (:right  (setf light-pos
-			(gficl:-vec light-pos (gficl:*vec speed rw-light))))
+	     ;; (:right-alt (setf light-pos (gficl:+vec light-pos (gficl:*vec move-speed +world-up+))))
+	     ;; (:left-shift (setf light-pos (gficl:-vec light-pos (gficl:*vec move-speed +world-up+))))
+	     ;; ;; change light dir
+             ;; (:w (setf light-target (gficl:rotate-vec light-target speed rw-light)))
+	     ;; (:a (setf light-target (gficl:rotate-vec light-target speed +world-up+)))
+	     ;; (:s (setf light-target (gficl:rotate-vec light-target (- speed) rw-light)))
+	     ;; (:d (setf light-target (gficl:rotate-vec light-target (- speed) +world-up+)))
+	     ;; (:up  (setf light-pos
+	     ;; 		 (gficl:+vec light-pos (gficl:*vec speed fw-light))))
+	     ;; (:down  (setf light-pos
+	     ;; 		   (gficl:-vec light-pos (gficl:*vec speed fw-light))))
+	     ;; (:left  (setf light-pos
+	     ;; 		   (gficl:+vec light-pos (gficl:*vec speed rw-light))))
+	     ;; (:right  (setf light-pos
+	     ;; 		    (gficl:-vec light-pos (gficl:*vec speed rw-light))))
 	     (:t
 	      (setf light-dir
 		    (gficl:rotate-vec (light-dir obj) speed
@@ -88,18 +88,18 @@
       (setf cam-target (gficl:-vec cam-pos target))
       (setf light-dir (gficl:-vec light-pos light-target)))))
 
-;;; scene with simple 3d shapes
+;;; 3d scene
 
 (defclass main-scene (camera-scene) ())
 
 (defun make-main-scene ()
   (make-instance
-   'simple-3d-scene
+   'main-scene
    :cam-pos (gficl:make-vec '(1.4 3.06 4.5))
    :cam-target (gficl:make-vec '(1.4 2.26 0.3))
-   :light-pos (gficl:make-vec '(1.44 4.34 -0.015))
-   :light-dir (gficl:make-vec '(1.43 0.06 -0.015))
-   :light-proj (gficl:screen-perspective-matrix +shadow-w+ +shadow-h+ (* pi 0.32) 0.2 20)
+   :light-pos (gficl:make-vec '(1.43 4.14 -0.015))
+   :light-dir (gficl:make-vec '(1.43 -0.13 -0.015))
+   :light-proj (gficl:screen-perspective-matrix +shadow-w+ +shadow-h+ (* pi 0.52) 0.14 20)
    :fov 0.263
    :objects
    (list

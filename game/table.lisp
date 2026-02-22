@@ -12,7 +12,7 @@
    (right-scale :initarg :right-scale)
    (heart :initarg :heart)
    (total-shift :initform 0)
-   (desired-shift :initform 0)))
+   (desired-shift :initform -0.05)))
 
 (defun make-scales (pos colour)
   (let* ((ls (make-object
@@ -61,16 +61,6 @@
 		    (0 1 0 0)
 		    (-1 0 0 0)
 		    (0 0 0 1))))
-		:colour (gficl:make-vec '(1 1 1 1)))
-	       (make-object
-		(get-asset 'feather)
-		(gficl:*mat
-		 (object-matrix '(1.7 1.83 -0.15) '(0.12 0.12 0.12))
-		 (gficl:make-matrix-from-data
-		  '((0 0 1 0)
-		    (0 1 0 0)
-		    (-1 0 0 0)
-		    (0 0 0 1))))
 		:colour (gficl:make-vec '(1 1 1 1)))))))
     scales))
 
@@ -86,23 +76,50 @@
       model))))
 
 (defun shift-scales (scene amount)
-  (with-slots (left-scale right-scale heart total-shift) scene
+  (with-slots (left-scale right-scale heart total-shift objects) scene
     (if (or (and (> amount 0) (< total-shift 0.1))
 	    (and (< amount 0) (> total-shift -0.1)))
 	(progn
-	  (setf total-shift (+ amount total-shift))	  
+	  (setf total-shift (+ amount total-shift))
 	  (shift-scale-end left-scale amount)
 	  (shift-scale-end heart amount)
-	  (shift-scale-end right-scale (- amount))))))
+	  (shift-scale-end right-scale (- amount))
+	  (loop for feather in (subseq objects 4) do
+		(shift-scale-end feather (- amount)))))))
+
+(defun add-feather (scales)
+  (with-slots (objects desired-shift) scales
+    (setf objects
+	  (append objects
+		  (list
+		   (make-object
+		    (get-asset 'feather)
+		    (gficl:*mat
+		     (gficl:translation-matrix '(0 0.05 0))
+		     (slot-value (car (last objects)) 'model))
+		    :colour (gficl:make-vec '(1 1 1 1))))))
+    (setf desired-shift (+ desired-shift 0.02))))
+
+(defun reduce-heart (scales)
+  (with-slots (heart desired-shift) scales
+    (with-slots (model) heart
+      (update-model
+       heart
+       (gficl:*mat
+	model
+	(gficl:scale-matrix '(1.2 1.2 1.2))))
+      (setf desired-shift (- desired-shift 0.05)))))
+
+(defun game-over-scales (scales)
+  (< (slot-value scales 'desired-shift) -0.1))
+
+(defun feathers (scales)
+  (- (length (slot-value scales 'objects)) 4))
 
 (defmethod update ((s scales) dt)
-  (with-slots (desired-shift) s
-      (gficl:map-keys-pressed
-       (:z (setf desired-shift (+ desired-shift 0.03)))
-       (:x (setf desired-shift (- desired-shift 0.03)))))
   (with-slots (total-shift desired-shift) s
     (if (not (> 0.01 (abs (-  total-shift desired-shift))))
-	(shift-scales s (* 0.1 dt (signum (- desired-shift total-shift)))))))
+	(shift-scales s (* 0.02 dt (signum (- desired-shift total-shift)))))))
 
 (defclass play-mat (object)
   ())
@@ -119,15 +136,18 @@
    (state :initform :fixed)
    (base-mat :initarg :base-mat)))
 
-(defun make-coin (matrix start-pos final-pos)
+(defun make-coin (matrix start-pos final-pos
+			 &optional
+			 (mesh 'coin)
+			 (colour (gficl:make-vec '(0.7 0.7 0.1 1.0))))
   (let ((coin (make-instance
 	       'coin
 		:start-pos start-pos
 		:current-pos start-pos
 		:base-mat matrix
-		:meshes (list (get-asset 'coin))	       
+		:meshes (list (get-asset mesh))	       
 		:final-pos final-pos
-		:colour (gficl:make-vec '(0.7 0.7 0.1 1.0)))))
+		:colour colour)))
     (update-coin-pos coin)
     coin))
 
@@ -172,10 +192,10 @@
   (make-instance
    'score
    :objects
-   (loop for i from 0 to 9 nconcing
+   (loop for i from 0 to 19 nconcing
 	 (loop for j from 0 to 4 collecting
 	       (let ((x (* j 0.1))
-		     (y (* i 0.015)))
+		     (y (* i 0.022)))
 		 (make-coin
 		  mat
 		  (gficl:make-vec (list 0 (+ y 3) x))
@@ -199,3 +219,40 @@
 (defmethod update ((score score) dt)
   (loop for o in (slot-value score 'objects) do
 	(update o dt)))
+
+
+(defclass rerolls (game-obj)
+  ((score :initform 0)))
+
+(defun make-rerolls (mat)
+  (make-instance
+   'rerolls
+   :objects
+   (loop for i from 0 to 2 collecting
+	 (let ((x (* i 0.1)))
+	   (make-coin
+	    mat
+	    (gficl:make-vec (list x 3 0))
+	    (gficl:make-vec (list x 0 0))
+	    'reroll
+	    (gficl:make-vec '(0.2 0.1 0.4 1.0)))))))
+
+(defun set-rerolls (score-obj new-score)
+  (with-slots (score objects) score-obj
+    (cond
+     ((> new-score (length objects)) (print :bad-score-bounds))
+     ((< new-score 0) (print :bad-score-bounds))
+     ((= score new-score) ())
+     ((> score new-score)
+      (loop for o in (subseq objects new-score score) do
+	    (activate-coin o :up))
+      (setf score new-score))
+     ((< score new-score)
+      (loop for o in (subseq objects score new-score) do
+	    (activate-coin o :down))
+      (setf score new-score)))))
+
+(defmethod update ((rerolls rerolls) dt)
+  (loop for o in (slot-value rerolls 'objects) do
+	(update o dt)))
+

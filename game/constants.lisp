@@ -14,7 +14,7 @@
 ;; dice scoring
 
 (defparameter *full-house* 30)
-(defparameter *4-kind* 40)
-(defparameter *5-kind* 50)
+(defparameter *4-kind* 30)
+(defparameter *5-kind* 100)
 (defparameter *small-straight* 30)
-(defparameter *large-straight* 30)
+(defparameter *large-straight* 50)

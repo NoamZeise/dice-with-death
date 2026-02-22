@@ -28,6 +28,7 @@
   (load-model 'heart #p"heart.obj")
   (load-model 'feather #p"feather.obj")
   (load-model 'coin #p"coin.obj")
+  (load-model 'reroll #p"reroll.obj")
   (load-image 'd1 #p"assets/dice1.png")
   (load-image 'd2 #p"assets/dice2.png")
   (load-image 'd3 #p"assets/dice3.png")
@@ -76,7 +77,8 @@
     (gficl:map-keys-pressed
      ;; Controls
      (:escape (glfw:set-window-should-close))
-     (:f (gficl:toggle-fullscreen t)))
+     (:f (gficl:toggle-fullscreen t))
+     (:n (signal-recreate-scenes)))
     ;; Update Scenes
     (update *scenes* dt)
     ;; Handle Signals

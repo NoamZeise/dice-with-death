@@ -66,7 +66,7 @@
 
 (defun rand-2d-pos (pos1 pos2)
   (make-2d-pos
-   (interp-pos (+ 0.35 (random 0.6))
+   (interp-pos (+ 0.35 (random 0.5))
 	       (slot-value pos1 'pos)
 	       (slot-value pos2 'pos))
    (slot-value pos1 'size)
@@ -120,7 +120,7 @@
       (gficl:make-vec '(50 50))
       :rotate 0)
      (make-2d-pos
-      (gficl:make-vec (list x 155))
+      (gficl:make-vec (list x 150))
       (gficl:make-vec '(50 50))
       :rotate 0))))
 
@@ -134,16 +134,17 @@
 
 (defclass dice-scene (scene-2d)
   ((selected :initform 0)
-   (rerolls :initform 2)
+   (rerolls :initform 3 :accessor rerolls)
    (current-score :initform 0)
-   (state :initform :to-roll :accessor state)))
+   (state :initform :to-roll :accessor state)
+   (accept-input :initform nil :accessor accept-input)))
 
 (defun make-dice-scene ()
   (let ((scene
 	 (make-instance
 	  'dice-scene
 	  :cam-pos (gficl:make-vec '(0 0 0))
-	  :objects (make-all-dice))))    
+	  :objects (make-all-dice))))   
     scene))
 
 (defun update-selected (scene)
@@ -151,12 +152,13 @@
     (loop for o in objects do
 	  (setf (slot-value o 'colour)
 		(gficl:make-vec '(1 1 1 1))))
-    (if (and (>= selected 0) (< selected (length objects)))
+    (if (and (>= selected 0) (< selected (length objects))
+	     (scene-dice-selectable scene))
 	(let ((die (nth selected objects)))
 	  (setf (slot-value die 'colour)
 		(with-slots (state) die
 		    (case state
-			  (:rolled (gficl:make-vec '(1 0 0 1)))
+			  (:rolled (gficl:make-vec '(0.6 0.1 0.1 1)))
 			  (:offscreen (gficl:make-vec '(0.7 0.7 0.7 1)))
 			  (:selected (gficl:make-vec '(0.7 0.7 0.7 1))))))))
     (progn
@@ -168,12 +170,17 @@
     (if (and (>= selected 0) (< selected (length objects)))
       (toggle-select-die (nth selected objects)))))
 
+(defun hightlighted-dice-selected? (scene)
+  (with-slots (selected objects) scene
+    (if (and (>= selected 0) (< selected (length objects)))
+	(slot-value (nth selected objects) 'chosen))))
+
 (defun scene-dice-selectable (scene)
   (let ((done t))
     (loop for die in (slot-value scene 'objects)
 	  do (if (not (dice-selectable die))
 		 (setf done nil)))
-    done))
+    (and done (accept-input scene) (> (rerolls scene) 0))))
 
 (defun scene-dice-done (scene)
   (let ((done t))
@@ -184,20 +191,35 @@
 
 (defmethod update-scene ((scene dice-scene) dt)
   (with-slots (selected rerolls state objects) scene
-    (if (scene-dice-selectable scene)
-	(gficl:map-keys-pressed
-	 (:r
-	  (case state
-		(:rolled
+    (let ((current-selected (hightlighted-dice-selected? scene)))
+      (cond ((scene-dice-selectable scene)
+	     (if (or (gficl:key-pressed :a) (gficl:key-pressed :left))
+		 (setf selected (- selected 1)))
+	     (if (or (gficl:key-pressed :d) (gficl:key-pressed :right))
+		 (setf selected (+ selected 1)))
+	     (if
+		 (or
+		  (and current-selected
+		       (or (gficl:key-pressed :up)
+			   (gficl:key-pressed :w)))
+		  (and (not current-selected)
+		       (or (gficl:key-pressed :down)
+			   (gficl:key-pressed :s))))
+		 (select-dice scene))
+	     (if (and (equalp state :rolled)
+		      (not current-selected)
+		      (or (gficl:key-pressed :up) (gficl:key-pressed :w)))
 		 (if (> rerolls 0)
-		     (progn (reset-unselected-dice scene)
-			    (setf rerolls (- rerolls 1)))))
-		(:to-roll
-		 (roll-scene scene))))
-	 (:a (setf selected (- selected 1)))
-	 (:d (setf selected (+ selected 1)))
-	 (:space (select-dice scene))
-	 (:s (score scene))))
+		     (progn (reset-unselected-dice scene)))
+	       (if (and (equalp state :to-roll)
+			(scene-dice-done scene))
+		   (progn
+		     (setf rerolls (- rerolls 1))
+		     (roll-scene scene))))
+	     (if (and (gficl:key-pressed :space)
+		      (< (rerolls scene) 3)
+		      (equalp state :rolled))
+		 (setf (rerolls scene) 0)))))
     (loop for die in objects do
 	  (update die dt))
     (if (and (equalp state :rolled) (scene-dice-done scene) (= rerolls 0))
@@ -219,7 +241,7 @@
 
 (defun reset-dice (scene)
   (with-slots (objects rerolls state) scene
-    (setf rerolls 2)
+    (setf rerolls 3)
     (loop for die in objects do
 	  (reset-die die))
     (setf state :to-roll)))
@@ -247,18 +269,21 @@
 	(if (= straight 5) *large-straight*
 	  0)))))
 
+(defun face-value (nums)
+  (loop for i in nums summing i))
+
 (defun score-num (nums)
   (let ((seen-3 nil) (seen-2 nil))
     (loop for i from 1 to 6 maximize
 	  (let ((count (count i nums)))
 	    (case count
-		  (5 *5-kind*)
-		  (4 *4-kind*)
+		  (5 (+ *5-kind* (face-value nums)))
+		  (4 (+ *4-kind* (face-value nums)))
 		  (t
 		   (if (= count 3) (setf seen-3 t))
 		   (if (= count 2) (setf seen-2 t))
 		   (if (and seen-3 seen-2)
-		       *full-house*
+		       (+ *full-house* (face-value nums))
 		     (* i (count i nums)))))))))
 
 (defun roll-done (scene)

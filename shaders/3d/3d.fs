@@ -9,6 +9,8 @@ out vec4 colour;
 uniform vec3 cam;
 uniform vec3 light_dir;
 uniform vec4 object_colour;
+uniform float light_intensity;
+uniform float dark_intensity;
 
 uniform sampler2D tex;
 uniform sampler2D shadow_map;
@@ -84,12 +86,13 @@ void main() {
     c_obj = vec4(1, 0, 0, 1);
 
   float in_shadow = vsm_shadow(normal, light_dir);
+  in_shadow *= light_intensity;
   
   float lambertian = min(dot(light, normal), in_shadow);
   //lambertian*lambertian;
   
   vec2 grid = getGridPos();
-  float freq = 30; // higher -> smaller dots + dot spacing  
+  float freq = 30; // higher -> smaller dots + dot spacing 
   grid = vec2(fract(grid.x*freq), fract(grid.y*freq));
   // lines instead of dots
   //grid.y = 0.1;
@@ -104,13 +107,14 @@ void main() {
   float range = 0.1 * (abs(d_x)*500);
   float darkest = 0.8; // 1 -> dots go to black
   
-  float size = 1*((lambertian-0.4)/-2); // larger spots when darker
+  float size = 1*((lambertian-0.5)/-2); // larger spots when darker
   size = clamp(size, 0+cd/15, 1);
   
   float tone = smoothstep(size - range, size + range, d);
   tone = clamp(tone, 1 - abs(clamp(lambertian-0.5, -darkest, 0.0)), 1.0);
   
   lambertian = clamp(lambertian, tone, tone*1.2);
+  lambertian*=dark_intensity;
 
   colour = c_obj * c_light * lambertian;
   colour = mix(colour,

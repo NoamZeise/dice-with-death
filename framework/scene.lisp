@@ -76,7 +76,7 @@
 (defmethod resize ((obj scene-2d) w h)
   (call-next-method)
   (setf (slot-value obj 'projection-mat)
-	(print (gficl:screen-orthographic-matrix w h))))
+	(gficl:screen-orthographic-matrix w h)))
 
 (defmethod update-scene :after ((obj scene-2d) dt)
   (with-slots ((vp view-projection) (proj projection-mat) (cam cam-pos)) obj

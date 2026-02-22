@@ -55,10 +55,12 @@
 	     ;;(gficl:bind-gl (car (get-asset 'uv)))
 		      )))))
 
-(defmethod shader-scene-props ((obj 3d-shader) (scene scene-3d))
+(defmethod shader-scene-props ((obj 3d-shader) (scene main-scene))
   (call-next-method)
-  (with-slots (light-vp) scene
-    (gficl:bind-matrix (slot-value obj 'shader) "shadow_vp" light-vp)))
+  (with-slots (light-vp light-intensity dark-intensity) scene
+    (gficl:bind-matrix (slot-value obj 'shader) "shadow_vp" light-vp)
+    (gl:uniformf (gficl:shader-loc (slot-value obj 'shader) "light_intensity") light-intensity)
+    (gl:uniformf (gficl:shader-loc (slot-value obj 'shader) "dark_intensity") dark-intensity)))
 
 ;;; colour pass
 
@@ -139,6 +141,10 @@
     (gficl:bind-matrix shader "transform" (slot-value scene 'transform))
     (gl:active-texture :texture0)
     (gl:bind-texture :texture-2d (get-post-tex scene :3d :color-attachment0))))
+
+
+;; Metatex
+
 
 ;;; main pipeline
 

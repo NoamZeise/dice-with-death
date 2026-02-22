@@ -26,6 +26,25 @@
 			    :rotation rotate
 			    :pivot (gficl:make-vec (list (/ w 2) (/ h 2)))))))
 
+(defun interp-pos (interp p1 p2)
+  (gficl:+vec p1 (gficl:*vec interp (gficl:-vec p2 p1))))
+
+(defun interp-diff (speed p1 p2 rotate?)
+  (let ((p1-pos (slot-value p1 'pos))
+	(p2-pos (slot-value p2 'pos))
+	(p1-rot (slot-value p1 'rotate))
+	(p2-rot (slot-value p2 'rotate)))
+    (list
+     (make-2d-pos 
+      (gficl:+vec
+       p1-pos (gficl:*vec speed (gficl:-vec p2-pos p1-pos)))
+      (slot-value p1 'size)
+      :rotate
+      (if rotate?
+	  (+ p1-rot (* speed (- p2-rot p1-rot)))
+	p1-rot))
+     (and (> 5 (gficl:magnitude (gficl:-vec p2-pos p1-pos)))))))
+
 ;; 2d object
 
 (defclass 2d-object (object)

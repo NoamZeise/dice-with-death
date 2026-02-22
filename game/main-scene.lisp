@@ -21,13 +21,19 @@
     :initform
     (make-cam-state (gficl:make-vec '(1.39 3.73 2.04))
 		    (gficl:make-vec '(1.34 0.44 -0.72))))
-   (score-obj :initarg :score-obj :accessor score-obj)))
+   (score-obj :initarg :score-obj :accessor score-obj)
+   (anubis-score :initarg :anubis-score :accessor anubis-score)))
 
 (defun make-main-scene ()
   (let* ((score-obj
 	  (make-score
 	   (object-matrix
 	    '(0.4 1.55 0.2)
+	    '(0.06 0.06 0.06))))
+	 (anubis-score
+	  (make-score
+	   (object-matrix
+	    '(2.3 1.55 0.2)
 	    '(0.06 0.06 0.06))))
 	 (main
 	  (make-instance
@@ -39,6 +45,7 @@
 	   :light-proj (gficl:screen-perspective-matrix +shadow-w+ +shadow-h+ (* pi 0.52) 0.14 20)
 	   :fov 0.263
 	   :score-obj score-obj
+	   :anubis-score anubis-score
 	   :objects
 	   (list
 	    (make-object (get-asset 'plane)
@@ -72,7 +79,7 @@
 		 (0 1 0 0)
 		 (0 0 -1 0)
 		 (0 0 0 1)))))
-	    score-obj))))
+	    score-obj anubis-score))))
     (set-cam main (slot-value main 'overview-pos))
     main))
 

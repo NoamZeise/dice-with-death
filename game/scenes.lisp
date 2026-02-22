@@ -8,6 +8,7 @@
    (scene-alist :initarg :scenes)))
 
 (defun make-scenes ()
+  (print :making-scene)
   (let ((dice-scene (make-dice-scene))
 	(main-scene (make-main-scene)))
     (resize dice-scene +dice-game-w+ +dice-game-h+)
@@ -30,9 +31,14 @@
   (foreach-scene scenes (scene) (resize scene w h)))
 
 (defmethod update ((scenes scenes) dt)
-	   (set-coins (score-obj (main-scene scenes))
-		      (score (dice-scene scenes)))	   
-	   (foreach-scene scenes (scene) (update-scene scene dt)))
+  (set-coins (score-obj (main-scene scenes))
+	     (score (dice-scene scenes)))
+  (set-coins (anubis-score (main-scene scenes))
+	     8)
+  (if (dice-finished (dice-scene scenes))
+      (if (gficl:key-pressed :enter)
+	  (reset-dice (dice-scene scenes))))
+  (foreach-scene scenes (scene) (update-scene scene dt)))
 
 ;;; 3d test scene
 
@@ -51,7 +57,7 @@
 	   (light-target (gficl:-vec light-pos light-dir)))
       (if (gficl:key-down :left-alt)
 	  (progn 
-	    (print (list cam-pos cam-target cam-fov))
+	    ;;(print (list cam-pos cam-target cam-fov))
 	    ;;(print (list light-pos light-dir))
 	    (gficl:map-keys-down
 	     ;; raise/lower camera

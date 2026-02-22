@@ -47,7 +47,6 @@
   (resize-callback (gficl:window-width) (gficl:window-height)))
 
 (defun create-scenes ()
-  (reset-globals)
   (setf *scenes* (make-scenes)))
 
 (defun setup ()

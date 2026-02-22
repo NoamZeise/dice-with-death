@@ -47,6 +47,7 @@
    #:normal
    #:meshes
    #:colour
+   #:diffuse-tex
    
    ;; scenes
    #:scene

@@ -35,6 +35,7 @@
   (load-image 'd4 #p"assets/dice4.png")
   (load-image 'd5 #p"assets/dice5.png")
   (load-image 'd6 #p"assets/dice6.png")
+  (load-image 'metatexture-noise #p"assets/noise.png")
   (add-asset
    'quad
    (gficl:make-vertex-data

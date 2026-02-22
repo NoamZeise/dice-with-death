@@ -33,7 +33,7 @@ float vsm_shadow(vec3 n, vec3 l) {
 
   float min_depth = float_vec.z;
 
-  if(depth > min_depth) return 0.0;
+  //if(depth > min_depth) return 0.0;
   if(depth <= M1) return 1.0;
 
   // clamp variance to avoid numerical artifacts

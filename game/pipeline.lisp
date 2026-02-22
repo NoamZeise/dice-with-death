@@ -129,7 +129,8 @@
 
 (defmethod reload ((s main-post-shader))
   (shader-reload-files (s (#p"post.vs" #p"post.fs") :folder (shader-subfolder #p"post/")) shader
-    (gl:uniformi (gficl:shader-loc shader "screen_tex") 0)))
+    (gl:uniformi (gficl:shader-loc shader "screen_tex") 0)
+    (gl:uniformi (gficl:shader-loc shader "mt") 1)))
 
 (defmethod shader-scene-props ((s main-post-shader) (scene post-scene))
   (with-slots (shader) s
@@ -140,11 +141,44 @@
     (gl:clear :color-buffer-bit)
     (gficl:bind-matrix shader "transform" (slot-value scene 'transform))
     (gl:active-texture :texture0)
-    (gl:bind-texture :texture-2d (get-post-tex scene :3d :color-attachment0))))
+    (gl:bind-texture :texture-2d (get-post-tex scene :3d :color-attachment0))
+    (gl:active-texture :texture1)
+    (gl:bind-texture :texture-2d (get-post-tex scene :mt :color-attachment0))))
 
 
 ;; Metatex
 
+;;; Metatexture Pass
+
+(defclass metatexture-shader (normals-shader) ())
+
+(defmethod reload ((s metatexture-shader))
+  (shader-reload-files (s (#p"mt.vs" #p"mt.fs")
+			  :folder (shader-subfolder #p"metatexture/"))
+		       shader
+    (gl:uniformi (gficl:shader-loc shader "tex") 0)
+    (gficl:bind-vec shader "tex_dim"
+		    (list (getf (cdr (get-asset 'metatexture-noise)) :width)
+			  (getf (cdr (get-asset 'metatexture-noise)) :height)))))
+
+(defmethod draw ((obj metatexture-shader) scene)
+  (gl:enable :depth-test :cull-face)
+  (gl:active-texture :texture0)
+  (gficl:bind-gl (car (get-asset 'metatexture-noise)))
+  (call-next-method))
+
+(defclass metatexture-pass (pass)
+  ((clear-colour :initform '(0.5 0.5 0.5 0.0))))
+
+(defun make-metatexture-pass ()
+  (make-instance
+   'metatexture-pass
+   :shaders (list (make-instance 'metatexture-shader))
+   :description
+   (make-framebuffer-description
+    (list (gficl:make-attachment-description :type :texture)
+	  (gficl:make-attachment-description :position :depth-attachment))
+    :samples 16)))
 
 ;;; main pipeline
 
@@ -155,31 +189,31 @@
   (let ((3d-pass (make-3d-pass))
 	(2d-pass (make-2d-pass))
 	(shadow-pass (make-vsm-pass))
-	(blur-pass (make-shadow-blur-pass))
+	(metatexture-pass (make-metatexture-pass))
 	(post-scene
 	 (make-instance 'main-post-scene
 			:target-width target-w
 			:target-height target-h)))
     (resize 3d-pass target-w target-h)
+    (resize metatexture-pass target-w target-h)
     (resize 2d-pass +dice-game-w+ +dice-game-h+)
     (resize shadow-pass +shadow-w+ +shadow-h+)
-    (resize blur-pass +shadow-w+ +shadow-h+)
     (with-slots (shaders) 3d-pass
       (set-maps
        (car shaders)
-       (get-pass-texture blur-pass)
+       (get-pass-texture shadow-pass)
        (get-pass-texture 2d-pass)))
     (set-post-texs
      post-scene
      (list (cons :2d (get-textures 2d-pass))
 	   (cons :3d (get-textures 3d-pass))
 	   (cons :shadow (get-textures shadow-pass))
-	   (cons :blur (get-textures blur-pass))))
+	   (cons :mt (get-textures metatexture-pass))))
     (make-instance 'main-pipeline
 		   :passes (list (cons :3d 3d-pass)
 				 (cons :2d 2d-pass)
 				 (cons :shadow shadow-pass)
-				 (cons :blur blur-pass))
+				 (cons :mt metatexture-pass))
 		   :shaders (list (cons :post (make-instance 'main-post-shader)))
 		   :post-scene post-scene)))
 
@@ -189,8 +223,8 @@
 (defmethod draw ((pl main-pipeline) scenes)
   (draw (get-pass pl :2d) (get-scene scenes :2d))
   (draw (get-pass pl :shadow) (get-scene scenes :3d))
-  (draw (get-pass pl :blur) (slot-value pl 'post-scene))
   (draw (get-pass pl :3d) (get-scene scenes :3d))
+  (draw (get-pass pl :mt) (get-scene scenes :3d))
   (draw (get-shader pl :post) (slot-value pl 'post-scene))
   ;; (gficl:blit-framebuffers
   ;;  (get-final-framebuffer (get-pass pl :2d)) nil

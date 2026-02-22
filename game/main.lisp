@@ -21,9 +21,19 @@
   (load-model 'cone #p"cone.obj")
   (load-model 'plane #p"plane.obj")
   (load-model 'table #p"table.obj")
+  (load-model 'lamp #p"lamp.obj")
   (load-model 'scale-end #p"scale-end.obj")
   (load-model 'scale-base #p"scale-base.obj")
-  (load-image 'uv #p"assets/uv.png")
+  (load-model 'anubis #p"anubis.obj")
+  (load-model 'heart #p"heart.obj")
+  (load-model 'feather #p"feather.obj")
+  (load-model 'coin #p"coin.obj")
+  (load-image 'd1 #p"assets/dice1.png")
+  (load-image 'd2 #p"assets/dice2.png")
+  (load-image 'd3 #p"assets/dice3.png")
+  (load-image 'd4 #p"assets/dice4.png")
+  (load-image 'd5 #p"assets/dice5.png")
+  (load-image 'd6 #p"assets/dice6.png")
   (add-asset
    'quad
    (gficl:make-vertex-data
@@ -37,8 +47,8 @@
   (resize-callback (gficl:window-width) (gficl:window-height)))
 
 (defun create-scenes ()
-  (setf *scenes* (make-scenes (list (make-rects-scene)) (list (make-main-scene))))
-  (resize *scenes* +target-w+ +target-h+))
+  (reset-globals)
+  (setf *scenes* (make-scenes)))
 
 (defun setup ()
   (init-watched)

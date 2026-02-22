@@ -80,6 +80,9 @@ void main() {
   if(c_obj.a == 0)
     c_obj = texture(tex, fuv);
 
+  if(c_obj.a == 0)
+    c_obj = vec4(1, 0, 0, 1);
+
   float in_shadow = vsm_shadow(normal, light_dir);
   
   float lambertian = min(dot(light, normal), in_shadow);
@@ -112,7 +115,8 @@ void main() {
   colour = c_obj * c_light * lambertian;
   colour = mix(colour,
 	       mix(vec4(0.5, 0.7, 0.8, 1), colour, 0.3), 0.3);
-  colour.a = 1.0;
+  colour.a = c_obj.a;
+  //colour = vec4(c_obj.a, 1, 1, 1);
   //colour = vec4(vec3(lambertian), 1);
   //colour = vec4(vec3(tone), 1);
 

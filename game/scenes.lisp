@@ -3,12 +3,20 @@
 ;;; Scenes 
 
 (defclass scenes ()
-  ((scene-alist :initarg :scenes)))
+  ((dice-scene :initarg :dice-scene :accessor dice-scene)
+   (main-scene :initarg :main-scene :accessor main-scene)
+   (scene-alist :initarg :scenes)))
 
-(defun make-scenes (2d-scenes 3d-scenes)
-  (make-instance 'scenes
-    :scenes (list (cons :3d 3d-scenes)
-		  (cons :2d 2d-scenes))))
+(defun make-scenes ()
+  (let ((dice-scene (make-dice-scene))
+	(main-scene (make-main-scene)))
+    (resize dice-scene +dice-game-w+ +dice-game-h+)
+    (resize main-scene +target-w+ +target-h+)
+    (make-instance 'scenes
+		   :dice-scene dice-scene
+		   :main-scene main-scene
+		   :scenes (list (cons :3d (list main-scene))
+				 (cons :2d (list dice-scene))))))
 
 (defun get-scene (scenes key)
   (cdr (assoc key (slot-value scenes 'scene-alist))))
@@ -22,7 +30,9 @@
   (foreach-scene scenes (scene) (resize scene w h)))
 
 (defmethod update ((scenes scenes) dt)
-  (foreach-scene scenes (scene) (update-scene scene dt)))
+	   (set-coins (score-obj (main-scene scenes))
+		      (score (dice-scene scenes)))	   
+	   (foreach-scene scenes (scene) (update-scene scene dt)))
 
 ;;; 3d test scene
 
@@ -35,13 +45,13 @@
 	   (move-speed (* 2.5 speed)) (fov-speed (* speed 1.2))
 	   (fw (gficl:normalise (gficl:-vec cam-target cam-pos)))
 	   (rw  (gficl:normalise (gficl:cross fw +world-up+)))
-	   ;(fw-light (print (gficl:normalise (gficl:-vec light-dir light-pos))))
-	   ;(rw-light (print (gficl:normalise (gficl:cross fw-light +world-up+))))
+	   (fw-light  (gficl:normalise (gficl:-vec light-dir light-pos)))
+	   (rw-light  (gficl:normalise (gficl:cross fw-light (gficl:make-vec '(1 0 0)))))
 	   (target (gficl:-vec cam-pos cam-target))
 	   (light-target (gficl:-vec light-pos light-dir)))
       (if (gficl:key-down :left-alt)
 	  (progn 
-	    ;;(print (list cam-pos cam-target cam-fov))
+	    (print (list cam-pos cam-target cam-fov))
 	    ;;(print (list light-pos light-dir))
 	    (gficl:map-keys-down
 	     ;; raise/lower camera
@@ -87,53 +97,3 @@
 				      (gficl:make-vec '(0 1 0))))))))      
       (setf cam-target (gficl:-vec cam-pos target))
       (setf light-dir (gficl:-vec light-pos light-target)))))
-
-;;; 3d scene
-
-(defclass main-scene (camera-scene) ())
-
-(defun make-main-scene ()
-  (make-instance
-   'main-scene
-   :cam-pos (gficl:make-vec '(1.4 3.06 4.5))
-   :cam-target (gficl:make-vec '(1.4 2.26 0.3))
-   :light-pos (gficl:make-vec '(1.43 4.14 -0.015))
-   :light-dir (gficl:make-vec '(1.43 -0.13 -0.015))
-   :light-proj (gficl:screen-perspective-matrix +shadow-w+ +shadow-h+ (* pi 0.52) 0.14 20)
-   :fov 0.263
-   :objects
-   (list
-    (make-object (get-asset 'plane) (object-matrix '(0 -0.38 0) '(10 1 10))
-		 :colour (gficl:make-vec '(0.7 0 0 1)))
-    (make-object (get-asset 'table) (object-matrix '(1.5 -0.28 -0.7) '(1 1 1)))
-    (make-scales (gficl:make-vec '(0 0 -1))))))
-
-;;; 2d test scene
-
-(defclass rects-scene (scene-2d)
-  ())
-
-(defun make-rects-scene ()
-  (let ((scene
-	  (make-instance
-	   'rects-scene
-	   :cam-pos (gficl:make-vec '(0 0 0))
-	   :objects
-	   (list (make-2d-object
-		  (make-2d-pos (gficl:make-vec '(10 10)) (gficl:make-vec '(500 500)))
-		  (cons :tex (get-asset 'uv)))))))
-    
-    scene))
-
-(defmethod update-scene ((scene rects-scene) dt)
-  (with-slots (cam-pos objects) scene
-    (let ((square (car objects)))
-      (with-slots ((2d-pos pos)) square
-	(with-slots (pos) 2d-pos
-	  (gficl:map-keys-down
-	   (:left (setf cam-pos (gficl:+vec (gficl:*vec dt (gficl:make-vec '(100 0 0))) cam-pos)))
-	   (:right (setf cam-pos (gficl:+vec (gficl:*vec dt (gficl:make-vec '(-100 0 0))) cam-pos)))
-	   (:a (setf pos (gficl:+vec (gficl:*vec dt (gficl:make-vec '(-100 0))) pos)))
-	   (:d (setf pos (gficl:+vec (gficl:*vec dt (gficl:make-vec '(100 0))) pos)))))
-	(update-2d-object-pos square 2d-pos))))
-  (call-next-method))

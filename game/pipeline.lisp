@@ -3,10 +3,12 @@
 ;;; shader
 
 (defclass 3d-shader (normals-cam-shader)
-  (shadow-map))
+  ((shadow-map)
+   (dice-map)))
 
-(defun set-shadow-map (shader tex)
-  (setf (slot-value shader 'shadow-map) tex))
+(defun set-maps (shader shadow dice)
+  (setf (slot-value shader 'shadow-map) shadow)
+  (setf (slot-value shader 'dice-map) dice))
 
 (defmethod reload ((s 3d-shader))
 	   (shader-reload-files
@@ -21,6 +23,22 @@
   (gl:bind-texture :texture-2d (slot-value obj 'shadow-map))
   (call-next-method))
 
+(defmethod draw ((obj play-mat) (shader 3d-shader))
+  (with-slots (meshes model normal) obj
+    (shader-model-props shader (list (cons :model model)
+				     (cons :normal normal)))
+    (with-slots (dice-map) shader
+      (let ((mesh-props (list
+			 (cons :diffuse dice-map))))
+	(if (listp meshes)
+	    (loop for mesh in meshes do
+		  (progn
+		    (shader-mesh-props shader mesh-props)
+		    (gficl:draw-vertex-data mesh)))
+	  (progn
+	    (shader-mesh-props shader mesh-props)
+	    (gficl:draw-vertex-data meshes)))))))
+
 (defmethod shader-mesh-props ((obj 3d-shader) props)
   (let ((dt (cdr (assoc :diffuse props)))
 	(col (cdr (assoc :colour props))))
@@ -29,10 +47,13 @@
       (cond (dt
 	     (gficl:bind-vec shader "object_colour"
 			     (gficl:make-vec '(0 0 0 0)))
-	     (gficl:bind-gl (if (listp dt) (car dt) dt)))
+	     (gl:bind-texture :texture-2d dt)
+	     ;;(gficl:bind-gl (if (listp dt) (car dt) dt))
+	     )
 	    (t
 	     (gficl:bind-vec shader "object_colour" col)
-	     (gficl:bind-gl (car (get-asset 'uv))))))))
+	     ;;(gficl:bind-gl (car (get-asset 'uv)))
+		      )))))
 
 (defmethod shader-scene-props ((obj 3d-shader) (scene scene-3d))
   (call-next-method)
@@ -50,7 +71,8 @@
      (make-framebuffer-description
       (list (gficl:make-attachment-description :type :texture)
 	    (gficl:make-attachment-description :position :depth-attachment))
-      :samples (gficl:msaa-samples +msaa-samples+))))
+      :samples (gficl:msaa-samples +msaa-samples+))
+     :clear-colour '(0.2 0.1 0.3 0.0)))
 
 ;; shader for 2d quads
 
@@ -61,26 +83,24 @@
     (gl:uniformi (gficl:shader-loc shader "tex") 0)))
 
 (defmethod draw ((s 2d-shader) scene)
-  (gl:enable :depth-test :blend :cull-face)
-  (gl:front-face :cw)
+  (gl:enable :depth-test :blend)
   (gl:blend-func :src-alpha :one-minus-src-alpha)
   (gl:active-texture :texture0)
   (call-next-method))
 
 (defmethod shader-scene-props ((s 2d-shader) (scene scene-2d))
-  (with-slots (shader) s
-    (with-slots (view-projection) scene
-      (gficl:bind-matrix shader "view_projection" view-projection))))
+	   (with-slots (shader) s
+	     (with-slots (view-projection) scene
+	       (gficl:bind-matrix shader "view_projection" view-projection))))
 
 (defmethod shader-mesh-props ((s 2d-shader) props)
   (with-slots (shader) s
     (gficl:bind-vec shader "obj_colour"
-		    (cdr (assoc :colour props)))
+		     (cdr (assoc :colour props)))
     (let ((tex (cdr (assoc :diffuse props))))
       (ecase (car tex)
 	     (:tex (gficl:bind-gl (cadr tex)))
 	     (:id (gl:bind-texture :texture-2d (cdr tex)))))))
-
 
 ;; 2d pass
 
@@ -91,6 +111,7 @@
    '2d-pass
    :shaders
    (list (make-instance '2d-shader))
+   :clear-colour '(0.4 0.3 0.2 0)
    :description
    (make-framebuffer-description
     (list (gficl:make-attachment-description :type :texture)
@@ -134,13 +155,14 @@
 			:target-width target-w
 			:target-height target-h)))
     (resize 3d-pass target-w target-h)
-    (resize 2d-pass target-w target-h)
+    (resize 2d-pass +dice-game-w+ +dice-game-h+)
     (resize shadow-pass +shadow-w+ +shadow-h+)
     (resize blur-pass +shadow-w+ +shadow-h+)
     (with-slots (shaders) 3d-pass
-      (set-shadow-map
+      (set-maps
        (car shaders)
-       (get-pass-texture blur-pass)))
+       (get-pass-texture blur-pass)
+       (get-pass-texture 2d-pass)))
     (set-post-texs
      post-scene
      (list (cons :2d (get-textures 2d-pass))
@@ -159,10 +181,10 @@
 	   (resize (slot-value pl 'post-scene) w h))
 
 (defmethod draw ((pl main-pipeline) scenes)
+  (draw (get-pass pl :2d) (get-scene scenes :2d))
   (draw (get-pass pl :shadow) (get-scene scenes :3d))
   (draw (get-pass pl :blur) (slot-value pl 'post-scene))
   (draw (get-pass pl :3d) (get-scene scenes :3d))
-  (draw (get-pass pl :2d) (get-scene scenes :2d))
   (draw (get-shader pl :post) (slot-value pl 'post-scene))
   ;; (gficl:blit-framebuffers
   ;;  (get-final-framebuffer (get-pass pl :2d)) nil

@@ -18,4 +18,6 @@
 			  (:file "object")
 			  (:file "table")
 			  (:file "scenes")
+			  (:file "dice")
+			  (:file "main-scene")
 			  (:file "pipeline")))))

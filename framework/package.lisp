@@ -44,6 +44,9 @@
    #:obj-prop
    #:object-matrix
    #:model
+   #:normal
+   #:meshes
+   #:colour
    
    ;; scenes
    #:scene

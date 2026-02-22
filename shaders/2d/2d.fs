@@ -9,6 +9,5 @@ uniform sampler2D tex;
 
 void main() {
   vec4 c_obj = obj_colour * texture(tex, fuv);
-
   colour = c_obj;
 }

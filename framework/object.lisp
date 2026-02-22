@@ -2,7 +2,7 @@
 
 (defclass object ()
   ((meshes :initarg :meshes)
-   (diffuse-tex :initarg :diffuse)
+   (diffuse-tex :initarg :diffuse :initform ())
    (model :type gficl:matrix :initarg :model)
    (normal :type gficl:matrix :initform (gficl:make-matrix))
    (light? :initarg :light :initform nil :type bool)

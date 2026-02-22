@@ -22,13 +22,14 @@
 	  (y (gficl:vec-ref pos 1))
 	  (w (gficl:vec-ref size 0))
 	  (h (gficl:vec-ref size 1)))
-      (gficl:2d-rect-matrix (gficl:make-vec (list x y w h))))))
+      (gficl:2d-rect-matrix (gficl:make-vec (list x y w h))
+			    :rotation rotate
+			    :pivot (gficl:make-vec (list (/ w 2) (/ h 2)))))))
 
 ;; 2d object
 
 (defclass 2d-object (object)
-  ((pos :initarg :pos :type 2d-pos)
-   (colour :initarg :colour :type gficl:vec)))
+  ((pos :initarg :pos :type 2d-pos)))
 
 (defun make-2d-object (pos tex &key (colour (gficl:make-vec '(1 1 1 1))))
   (make-instance
